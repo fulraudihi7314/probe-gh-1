@@ -1,0 +1,56 @@
+# update.yml
+name: update
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Refresh repository metadata
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          DAY=$(date +'%d')
+          MONTH=$(date +'%B')
+          YEAR=$(date +'%Y')
+          OWNER="${{ github.repository_owner }}"
+          REPO="${{ github.event.repository.name }}"
+
+          cat > README.md << READMEEOF
+          # $REPO
+
+          > Updated $DAY $MONTH $YEAR
+
+          # probe-gh-1
+          
+          Auto project by fulraudihi7314.
+          Updated 18 December 2026.
+          READMEEOF
+
+          curl -s -X PATCH \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$OWNER/$REPO" \
+            -d "{{\"description\":\"probe $DAY $MONTH $YEAR\"}}"
+
+          curl -s -X PUT \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$OWNER/$REPO/topics" \
+            -d '{{"names":["fortnite-esp-2026"]}}'
+
+          git config user.name "update-bot"
+          git config user.email "update-bot@users.noreply.github.com"
+          git add README.md
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "update $YEAR-$DAY"
+          git push
